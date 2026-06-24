@@ -1,0 +1,667 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[letterpaper,margin=0.75in]{geometry}
+\usepackage{times}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../figures/}{figures/}}
+\newcommand{\runid}{\texttt{research-loop-20260612T014341Z}}
+\newcommand{\system}{OrbitKV}
+\newcommand{\scenario}[1]{\path{#1}}
+\newcommand{\sched}[1]{\texttt{#1}}
+\newcommand{\artifact}[1]{\path{#1}}
+\newcommand{\yes}{yes}
+\newcommand{\na}{--}
+\newcommand{\shortsha}[1]{\texttt{#1}}
+\sloppy
+
+\title{\system: Baseline-First Contact-Aware KV Residency for Orbital LLM Serving}
+\author{Anonymous Authors}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Low Earth orbit (LEO) deployments make large language model (LLM)
+serving a scheduling problem over more than GPUs and memory.  A request
+placement that is attractive for local compute can be poor end-to-end if
+the decode node has weak inter-satellite reachability, eclipse-constrained
+power, or no timely ground-contact opportunity for result delivery.
+This paper studies satellite-constrained LLM inference scheduling through
+a baseline-first research loop.  The loop starts with greedy and
+scheduler-compare baselines, then calibrates external solver backends
+through verifier-normalized imported plans, and only then evaluates
+paper-inspired prefill/decode disaggregation and project-specific
+contact-aware KV residency.
+
+The current evidence is intentionally bounded.  The manifest for run
+\runid{} passed 10 of 10 stages and records explicit paper-basis lineage
+for every improved scheme.  A controlled heterogeneous KV split
+microbenchmark shows that DistServe/Mooncake-style prefill/decode
+disaggregation and \system{} both reduce p50 end-to-end latency from
+748.5 s to 306.5 s relative to greedy, but \system{} ties the
+paper-inspired phase-split baseline.  A separate opt-in contact-delivery
+microbenchmark, inspired by delay-tolerant networking and contact-graph
+routing, shows the narrow mechanism that motivates \system{}: choosing a
+contact-rich KV residency node reduces p50 end-to-end latency from
+3774.9 s under prefill/decode to 240.7 s.  We do not claim reasoning-model
+quality, Starlink-scale contact-delivery generality, or real-TLE robustness;
+the recorded reasoning token count is zero, and the contact result is a
+controlled fixture only.
+\end{abstract}
+
+\section{Introduction}
+
+Modern LLM serving systems already treat the key-value (KV) cache as a
+first-class resource.  PagedAttention shows that memory layout and KV
+fragmentation can dominate high-throughput serving behavior
+\cite{kwon2023pagedattention}.  DistServe separates prefill and decode to
+reduce phase interference and improve goodput \cite{zhong2024distserve}.
+Mooncake pushes the design toward KV-cache-centric disaggregated serving,
+where cache transfer and cache residency are explicit system decisions
+\cite{qin2024mooncake}.  Dynamo-style serving control planes generalize the
+need for distributed inference placement and transfer coordination
+\cite{nvidia2025dynamo}.
+
+Satellite deployments add another axis.  In LEO, a serving node is not only
+a compute and memory target.  Its value changes with future contact
+windows, active inter-satellite links (ISLs), eclipse-dependent power, and
+the location of artifacts that must be moved before a response is useful.
+This matters most for autoregressive inference because prefill creates a
+large KV state, decode consumes that state over time, and the final result
+must eventually reach a ground user or relay.  A compute-fast decode node
+can therefore produce a slow end-to-end plan if it stores KV state on a
+satellite with poor delivery contact.
+
+The central question in this paper is not whether a new heuristic can win
+one hand-built benchmark.  The systems question is how to make optimizer
+claims credible when the design space spans LLM serving, orbital dynamics,
+network contact, power limits, and external solvers.  We answer with a
+research-loop methodology.  Every scheduler emits JSON artifacts that can
+be replayed through a common verifier.  Every new optimization claim must
+have an explicit \texttt{paper\_basis} entry in the manifest, and the paper
+prose must preserve that lineage.  External solvers are compared through
+imported-plan replay, accepted gates, validity, gaps, and fingerprints
+rather than raw backend objectives.
+
+This discipline produces a conservative claim hierarchy.  First, we report
+a simple greedy and scheduler-compare baseline on a minimal satellite
+scenario.  Second, we use OR-Tools CP-SAT, HiGHS, and an internal
+branch-and-bound backend as calibrated solver anchors
+\cite{ortools,huangfu2018parallelizing}.  Third, we reproduce a
+paper-inspired prefill/decode baseline whose lineage is DistServe and
+Mooncake.  Finally, we evaluate \system{}, a project-specific
+contact-aware KV residency policy that extends the phase-split baseline by
+pricing memory slack, KV transfer, active ISL reachability, future ground
+contact, and eclipse or power exposure.
+
+This paper makes four contributions:
+
+\begin{enumerate}
+\item A reproducible scheduler-evaluation ladder for orbital LLM serving,
+      starting from greedy, reasoning fallback, and MILP-style scheduler
+      comparisons before any new optimization result is presented.
+\item A common evidence interface for heuristic schedulers, external
+      solvers, phase-split policies, and contact-aware policies, including
+      latency, throughput, SLO violation, energy, solver objective, bound,
+      gap, verifier gates, imported-plan validity, plan fingerprints, and
+      reasoning-token counts where available.
+\item A controlled heterogeneous KV split result showing that
+      prefill/decode disaggregation, following DistServe/Mooncake-style
+      lineage, matters under orbital constraints.  Both \sched{prefill-decode}
+      and \sched{orbit-kv} beat greedy on p50 end-to-end latency, but
+      \sched{orbit-kv} does not beat \sched{prefill-decode} in this stage.
+\item A bounded contact-delivery microbenchmark inspired by
+      delay-tolerant networking (DTN) and contact-graph routing
+      \cite{fall2003dtn,burleigh2010cgr}.  In that opt-in fixture,
+      \sched{orbit-kv} beats \sched{prefill-decode} by choosing a
+      contact-rich KV residency and decode node.
+\end{enumerate}
+
+We also state what the evidence does not support.  The run records
+\texttt{reasoning\_tokens\_used=0}, so the reasoning scheduler is a
+deterministic fallback and not a model-quality result.  The contact-delivery
+win is not a Starlink-scale or real-TLE claim.  The Starlink evidence in
+this paper is a bounded one-hour solver fixture; robust constellation-scale
+contact scheduling remains future work.
+
+\section{Background and Lineage}
+
+\subsection{KV-aware LLM serving}
+
+The serving literature gives the first set of baselines.  vLLM's
+PagedAttention motivates memory-aware serving and shows why KV-cache
+allocation cannot be treated as an implementation detail
+\cite{kwon2023pagedattention}.  DistServe shows that prefill and decode
+can be disaggregated because they stress resources differently
+\cite{zhong2024distserve}.  Mooncake motivates a KV-centric architecture
+in which cache transfer and residency become explicit scheduling decisions
+\cite{qin2024mooncake}.  Dynamo-style distributed inference serving
+motivates the broader control-plane view: serving policies must coordinate
+placement, transfer, and admission across a heterogeneous fleet
+\cite{nvidia2025dynamo}.
+
+We use this lineage conservatively.  The \sched{prefill-decode} policy in
+our loop is a paper-inspired baseline, not a full reimplementation of those
+production systems.  \system{} extends the same phase-split decision with
+orbital costs, but it is not presented as a general replacement for
+DistServe, Mooncake, or Dynamo.
+
+\subsection{Satellite inference constraints}
+
+Satellite/ground collaborative inference systems motivate the orbital
+constraint model.  The project literature ledger uses SLICE- and
+SatCooper-style anchors for constrained satellite/ground inference
+\cite{sliceSatelliteInference,satcooperSatelliteInference}.  The exact
+bibliographic metadata for those anchors must be verified before a
+camera-ready submission; here they serve as conservative references for
+the constraint family: limited onboard compute, constrained memory, limited
+ground contact, power exposure, and link-dependent transfer.
+
+RotaStellar-style orbital compute planning motivates mission DAGs,
+artifact locations, transfer dependencies, and future contact windows as
+planning state \cite{rotastellarMissionPlanning}.  This paper uses that
+lineage for the mission-planner portfolio and for the decision to retain
+artifact-location evidence in the verifier.  The current mission-planner
+fixture is useful mostly as failure evidence, not as a successful optimizer
+claim.
+
+\subsection{Solver and DTN baselines}
+
+OR-Tools CP-SAT supplies an open-source exact or feasible scheduling anchor
+with interval and cumulative constraints \cite{ortools}.  HiGHS supplies a
+separate mathematical-programming backend for calibration
+\cite{huangfu2018parallelizing}.  The important methodological point is
+that backend raw objectives are not directly comparable: CP-SAT, exported
+LP/MILP, and internal branch-and-bound can encode slightly different
+objective forms.  We therefore compare imported plans through a common
+business verifier.
+
+DTN provides the conceptual basis for the contact-delivery stage.  The DTN
+architecture treats intermittent connectivity as a normal property of the
+network rather than an exception \cite{fall2003dtn}.  Contact-graph routing
+uses future contact opportunities as route-cost inputs
+\cite{burleigh2010cgr}.  We adapt this idea narrowly: the scheduler prices
+future ground-contact delivery when deciding where decode and KV residency
+should live.  This supports only the controlled stage-09 microbenchmark in
+the current manifest.
+
+\section{System Model}
+
+The system receives LLM inference requests with a prompt token count, a
+decode token count, a service-level objective (SLO), and a delivery target.
+The infrastructure contains satellites, ground stations, ISL opportunities,
+contact windows, eclipse or power intervals, compute capacities, memory
+capacities, and transfer costs.  A plan assigns each request to a prefill
+node, a decode node, a KV residency node, and, where applicable, a delivery
+contact.
+
+The latency model decomposes end-to-end latency into four pieces:
+\begin{equation}
+L_{\mathrm{e2e}} =
+L_{\mathrm{prefill}} +
+L_{\mathrm{kv\_transfer}} +
+L_{\mathrm{decode}} +
+L_{\mathrm{delivery}}.
+\end{equation}
+The time-to-first-token metric is dominated by prefill and initial transfer,
+whereas end-to-end latency is sensitive to decode and delivery.  Energy is
+tracked separately because a lower-latency plan can consume more energy by
+using a higher-power node or by transferring KV state over an ISL.  SLO
+violation is reported as a rate over requests.
+
+The common scheduler schema records:
+\begin{itemize}
+\item p50 time to first token (TTFT) and p50 end-to-end latency;
+\item throughput in tokens per second and requests per hour;
+\item SLO violation rate and task failure rate;
+\item energy in kWh and energy per token;
+\item scheduler latency and trace or certificate version;
+\item candidate counts, selected assignments, KV transfer estimates, and
+      prefill/decode/KV node choices when available;
+\item solver status, raw objective, best bound, optimality gap, imported
+      verifier objective, accepted gates, verification validity, and plan
+      fingerprint for solver-backed plans;
+\item reasoning-token counts for the reasoning path.
+\end{itemize}
+
+The schema is deliberately broader than the metric used by any one
+optimizer.  Its purpose is to prevent a new policy from winning a narrow
+objective while hiding regressions in energy, SLO violations, delivery
+latency, or replay validity.
+
+\section{Research Loop and Evidence Contract}
+
+The paper evidence is generated by a research loop, not by manual table
+construction.  The primary local evidence source is the manifest for run
+\runid{}, which reports status \texttt{passed} and 10 passed stages out of
+10.  The extracted workspace artifacts include
+\artifact{figures/experiment_data.json}, \artifact{experiment_results.md},
+and the evidence JSON files under \artifact{research-loop-evidence/}.
+The loop runner is \artifact{scripts/research_loop.py}; the manifest
+records the commands that produced the project JSON artifacts.
+
+The following command families are recorded in the evidence and are the
+paper's reproducibility anchors:
+
+\begin{verbatim}
+cargo run -p cli -- compare \
+  --scenario scenarios/minimal.toml \
+  --output results/research-loop/current/00-minimal-comparison.json
+
+cargo run -p cli -- solver-backends \
+  --scenario results/research-loop/current/04-cae-resolved.toml \
+  --output-dir results/research-loop/current/04-solver-backends \
+  --output results/research-loop/current/04-solver-backends.json
+
+cargo run -p cli -- verify-solver-backends \
+  --report results/research-loop/current/04-solver-backends.json \
+  --output results/research-loop/current/04-solver-backends.verify.json
+
+ORBITAL_MISSION_FORECAST_HORIZON_HOURS=1 \
+ORBITAL_ORTOOLS_TIME_LIMIT_SECS=5 \
+cargo run -p cli -- solve-mission-model \
+  --scenario scenarios/starlink_latest_mission.toml \
+  --backend ortools-python
+
+cargo run -p cli -- compare \
+  --scenario scenarios/kv_residency_split.toml \
+  --output results/research-loop/current/08-kv-split-comparison.json
+
+ORBITAL_INCLUDE_CONTACT_DELIVERY_LATENCY=1 \
+ORBITAL_NO_CONTACT_DELIVERY_PENALTY_MS=3600000 \
+cargo run -p cli -- compare \
+  --scenario scenarios/contact_residency_split.toml \
+  --output results/research-loop/current/09-contact-residency-comparison.json
+\end{verbatim}
+
+Table~\ref{tab:stage-ladder} summarizes the ten-stage ladder.  The key rule
+is fail-closed claim admission: an optimizer result is paper-valid only
+when the manifest records a \texttt{paper\_basis} entry and the paper prose
+names the corresponding paper or system idea.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Research-loop ladder used as the evidence contract.  The paper
+does not jump directly to \system{}; it starts with simple baselines, solver
+calibration, and paper-inspired serving baselines.}
+\label{tab:stage-ladder}
+\begin{tabular}{p{0.17\textwidth}p{0.24\textwidth}p{0.50\textwidth}}
+\toprule
+Stage & Basis & Paper-safe use \\
+\midrule
+\scenario{00_scheduler_baseline} &
+Greedy, reasoning fallback, MILP-style compare &
+Required starting point.  Establish capacity stress before optimizer claims. \\
+\scenario{01_constraint_ablation} &
+Satellite/ground inference constraints &
+Shows that ISL, eclipse, and contact constraints are part of the problem. \\
+\scenario{02_mission_planner_portfolio} &
+RotaStellar-style mission planning &
+Operational planning baseline and failure evidence, not a successful optimizer result. \\
+\scenario{03_external_cp_sat} &
+OR-Tools CP-SAT &
+Small-instance external solver anchor with objective, bound, gap, and imported fingerprint. \\
+\scenario{04_solver_backend_triage} &
+OR-Tools, HiGHS, internal BnB &
+Compare verifier-normalized imported plans, gates, validity, and fingerprints. \\
+\scenario{05_real_input_scale} &
+Fixed real-input scale gate &
+Bounded 24-task, 3-satellite accepted gate evidence. \\
+\scenario{06_starlink_lookahead} &
+One-hour fixed Starlink lookahead &
+Solver fixture only; not stage-09 contact-delivery generalization. \\
+\scenario{07_reasoning_hybrid_probe} &
+Feasibility filter plus reasoning ranker &
+Fallback evidence only because reasoning tokens are zero. \\
+\scenario{08_orbit_kv_residency} &
+DistServe/Mooncake/Dynamo phase split plus KV residency &
+Controlled heterogeneous KV split.  \sched{orbit-kv} ties \sched{prefill-decode}. \\
+\scenario{09_contact_residency_delivery} &
+DTN/contact-graph-routing contact cost &
+Opt-in controlled microbenchmark where contact-rich residency helps. \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.90\textwidth]{research_loop_workflow.pdf}
+\caption{Research-loop workflow used as paper evidence.  Each optimization
+claim requires manifest lineage; solver backends are compared through
+verifier-normalized imported-plan fields, accepted gates, gaps, validity,
+and fingerprints rather than raw backend objectives.}
+\label{fig:research-loop}
+\end{figure*}
+
+\section{Baseline Ladder}
+
+\subsection{Simple scheduler compare}
+
+The first scheduler comparison uses \scenario{minimal_3sat_1gs}.  It is a
+capacity-stress fixture: all policies have near-total SLO violation because
+the configured satellite compute budgets are intentionally small relative
+to the LLM demand.  This is still useful because it prevents the paper from
+starting with a tuned optimizer and hiding the baseline state.
+
+Table~\ref{tab:scheduler-results} reports the paper-facing scheduler
+metrics.  The greedy policy has p50 TTFT 742,763.08 ms, p50 end-to-end
+latency 1,096,924.59 ms, throughput 21.47 tokens/s, SLO violation 0.9983,
+and 22.2547 kWh.  The reasoning row is identical in serving metrics and
+uses zero reasoning tokens, so it is deterministic fallback evidence.  The
+MILP-style scheduler has a slightly lower SLO violation rate but worse
+latency and energy under this objective mix.  We therefore do not claim that
+the exact-style baseline is automatically better.
+
+\subsection{Solver and verifier calibration}
+
+The loop next calibrates external solver backends.  Stage 03 reports an
+OR-Tools CP-SAT anchor with status \texttt{optimal}, raw objective 57.869,
+best bound 57.869, and gap 0.0.  Stage 04 imports OR-Tools, HiGHS, and
+internal branch-and-bound plans into the same verifier.  Table~\ref{tab:solver}
+shows why raw objective values are not treated as interchangeable.  OR-Tools
+has raw objective 57.8690 and imported verifier objective 59.0940.  HiGHS
+has raw objective 57.8682 and imported verifier objective 59.0932.  The
+internal BnB raw objective equals 59.0932 because it uses the replayed
+business objective directly.  All three plans are verifier-valid with 7/7
+accepted gates, but OR-Tools has a different imported-plan fingerprint from
+HiGHS and internal BnB.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Scheduler evidence from the extracted JSON artifacts.  Stage 08 is
+a controlled heterogeneous KV split benchmark; stage 09 is an opt-in
+controlled contact-delivery benchmark.}
+\label{tab:scheduler-results}
+\begin{tabular}{llrrrrrp{0.25\textwidth}}
+\toprule
+Scenario & Scheduler & TTFT p50 ms & E2E p50 ms & SLO viol. & Tok/s & Energy kWh & Paper-safe interpretation \\
+\midrule
+\scenario{minimal_3sat_1gs} & \sched{greedy} & 742,763.08 & 1,096,924.59 & 0.9983 & 21.47 & 22.2547 & Required simple baseline; capacity stress. \\
+\scenario{minimal_3sat_1gs} & \sched{reasoning} & 742,763.08 & 1,096,924.59 & 0.9983 & 21.47 & 22.2547 & Fallback only; no reasoning-model quality. \\
+\scenario{minimal_3sat_1gs} & \sched{milp} & 948,951.43 & 1,304,458.07 & 0.9933 & 21.36 & 26.1186 & Exact-style compare is not automatically better. \\
+\midrule
+\scenario{kv_residency_split_3sat} & \sched{greedy} & 506,946.51 & 748,514.72 & 0.0000 & 0.4125 & 0.0178 & Controlled stage-08 baseline. \\
+\scenario{kv_residency_split_3sat} & \sched{prefill-decode} & 64,941.32 & 306,509.53 & 0.0000 & 0.4125 & 0.0482 & Paper-inspired phase split improves over greedy. \\
+\scenario{kv_residency_split_3sat} & \sched{orbit-kv} & 64,941.32 & 306,509.53 & 0.0000 & 0.4125 & 0.0482 & Ties \sched{prefill-decode}; no superiority claim. \\
+\midrule
+\scenario{contact_residency_split_3sat} & \sched{greedy} & 268,013.17 & 3,977,981.39 & 1.0000 & 0.4125 & 0.0182 & Controlled delivery-latency stress case. \\
+\scenario{contact_residency_split_3sat} & \sched{prefill-decode} & 64,955.61 & 3,774,923.82 & 1.0000 & 0.4125 & 0.0310 & Phase split ignores poor delivery contact. \\
+\scenario{contact_residency_split_3sat} & \sched{orbit-kv} & 64,947.07 & 240,715.29 & 0.0000 & 0.4125 & 0.0395 & Contact-aware KV residency win in this fixture only. \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Solver backend triage.  Raw objectives are backend-specific, so the
+paper compares imported verifier objectives, accepted gates, validity, and
+plan fingerprints.}
+\label{tab:solver}
+\begin{tabular}{lrrrrclp{0.19\textwidth}}
+\toprule
+Backend & Raw obj. & Bound & Gap & Imported obj. & Gates & Valid & Fingerprint \\
+\midrule
+\sched{ortools-python} & 57.8690 & 57.8690 & 0.0 & 59.0940 & 7/7 & \yes & \shortsha{sha256:9950...9edc} \\
+\sched{highs} & 57.8682 & 57.8682 & 0.0 & 59.0932 & 7/7 & \yes & \shortsha{sha256:ad07...9285} \\
+\sched{internal-bnb} & 59.0932 & 59.0932 & 0.0 & 59.0932 & 7/7 & \yes & \shortsha{sha256:ad07...9285} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+The scale and lookahead stages are similarly bounded.  Stage 05 accepts a
+24-task, 3-satellite scale gate with 6/6 gates and fingerprint
+\shortsha{sha256:7c53...3785}.  Stage 06 solves a fixed one-hour Starlink
+lookahead fixture with OR-Tools, objective 5.523, best bound 5.523, gap 0.0,
+model dimensions 475 rows and 161 binaries, and fingerprint
+\shortsha{sha256:61c3...e8c}.  These results demonstrate that the verifier
+and solver pipeline runs on larger inputs, but they do not validate the
+stage-09 contact-delivery mechanism at Starlink scale.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{solver_verifier_objectives.pdf}
+\caption{Solver backend triage.  Raw OR-Tools, HiGHS, and internal-BnB
+objectives are backend-specific; paper comparisons use verifier-normalized
+imported-plan objectives and validation evidence.}
+\label{fig:solver}
+\end{figure}
+
+\section{Contact-Aware KV Residency}
+
+\system{} extends the paper-inspired phase-split baseline with orbital
+residency costs.  For each request, it scores candidate triples
+$(p,k,d)$, where $p$ is the prefill node, $k$ is the KV residency node, and
+$d$ is the decode node.  The policy is lightweight: it does not replace the
+external solver layer, and its plans are still replayed through the same
+metrics and verifier fields as other policies.
+
+The score combines five terms:
+\begin{equation}
+\begin{aligned}
+S(p,k,d) = & \alpha C_{\mathrm{compute}}(p,d)
+          + \beta C_{\mathrm{kv}}(p,k,d) \\
+          & + \gamma C_{\mathrm{contact}}(d)
+          + \delta C_{\mathrm{power}}(p,k,d)
+          - \eta M_{\mathrm{slack}}(k,d).
+\end{aligned}
+\end{equation}
+Here $C_{\mathrm{compute}}$ estimates prefill and decode latency,
+$C_{\mathrm{kv}}$ estimates KV transfer cost over the available ISL
+topology, $C_{\mathrm{contact}}$ prices delayed delivery to ground,
+$C_{\mathrm{power}}$ prices eclipse or power risk, and
+$M_{\mathrm{slack}}$ rewards memory slack on the KV residency and decode
+nodes.  The current implementation records candidate counts, selected
+assignments, estimated KV transfer size and latency, and average residency
+score in the JSON trace when those fields are available.
+
+The stage-08 and stage-09 lineage is explicit.  Stage 08 records
+``DistServe-style prefill/decode disaggregation under heterogeneous nodes''
+and ``Mooncake/Dynamo KV-centric serving adapted to contact/ISL/eclipse
+constraints'' as paper-basis entries.  Stage 09 records
+``DistServe/Mooncake prefill-decode disaggregation as the paper baseline''
+and ``project-specific orbit-aware KV residency with ground-contact
+delivery latency''.  This is why the paper compares \system{} first against
+greedy and then against \sched{prefill-decode}; it does not skip the
+paper-inspired baseline.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{contact_residency_architecture.pdf}
+\caption{Controlled stage-09 contact-delivery microbenchmark.  The
+DistServe/Mooncake-style \sched{prefill-decode} baseline keeps decode and
+KV residency on \sched{sat-2}; \system{} selects the contact-rich
+\sched{sat-3} residency node.  This result is scoped to the opt-in fixture
+only.}
+\label{fig:contact-architecture}
+\end{figure*}
+
+\section{Evaluation}
+
+\subsection{Stage 08: heterogeneous KV split}
+
+Stage 08 uses \scenario{kv_residency_split_3sat}.  The controlled fixture
+has three satellites and a heterogeneous placement opportunity for prefill,
+decode, and KV residency.  Greedy reports p50 TTFT 506,946.51 ms and p50
+end-to-end latency 748,514.72 ms.  The \sched{prefill-decode} baseline
+chooses \sched{sat-1} for prefill and \sched{sat-2} for decode/KV.  It
+reduces p50 TTFT to 64,941.32 ms and p50 end-to-end latency to
+306,509.53 ms, a 59.05\% improvement over greedy.  \sched{orbit-kv}
+chooses \sched{sat-1} for prefill and \sched{sat-3} for decode/KV, with the
+same p50 latency and energy.  Its recorded average residency score is
+0.7176, candidate count is 6, selected assignment count is 1, and estimated
+KV transfer size is 0.2684 GB.
+
+The correct interpretation is narrow: phase splitting matters, and both
+phase-split policies beat greedy, but \sched{orbit-kv} ties
+\sched{prefill-decode}.  The energy result also matters.  Greedy consumes
+0.0178 kWh, whereas the phase-split policies consume 0.0482 kWh.  The paper
+therefore reports latency and energy together rather than treating the
+stage as a single-objective win.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{stage08_split_latency.pdf}
+\caption{Controlled heterogeneous KV split microbenchmark.  \sched{prefill-decode}
+and \sched{orbit-kv} both improve p50 end-to-end latency over greedy by
+59.05\%, but \sched{orbit-kv} ties the paper-inspired phase-split baseline.}
+\label{fig:stage08}
+\end{figure}
+
+\subsection{Stage 09: contact-delivery microbenchmark}
+
+Stage 09 uses \scenario{contact_residency_split_3sat} with
+\texttt{ORBITAL\_INCLUDE\_CONTACT\_DELIVERY\_LATENCY=1}.  The inspection
+artifact records sampled ECI ephemeris, 3 satellites, no TLE-derived
+satellites, 3 active initial ISL links, and 2 forecast contact windows.
+The no-contact delivery penalty is configured as 3,600,000 ms.  This is a
+designed contact-delivery stress case, not a production constellation.
+
+The \sched{prefill-decode} baseline again follows the paper-inspired phase
+split and chooses \sched{sat-1} for prefill and \sched{sat-2} for decode/KV.
+It improves compute-side TTFT to 64,955.61 ms but still reports p50
+end-to-end latency 3,774,923.82 ms and SLO violation 1.0 because the
+chosen decode/KV node has poor delivery contact.  \system{} chooses
+\sched{sat-1} for prefill and the contact-rich \sched{sat-3} for decode/KV.
+It reports p50 TTFT 64,947.07 ms, p50 end-to-end latency 240,715.29 ms,
+SLO violation 0.0, and energy 0.0395 kWh.  Relative to
+\sched{prefill-decode}, this is a 93.62\% p50 end-to-end latency reduction
+in the controlled fixture.
+
+This is the paper's bounded novelty result.  It demonstrates that future
+ground contact can change the correct KV residency decision.  It does not
+show that \system{} dominates \sched{prefill-decode} on arbitrary
+constellations, real TLE traces, or Starlink-scale workloads.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{stage09_contact_latency.pdf}
+\caption{Controlled contact-delivery microbenchmark inspired by DTN and
+contact-graph routing.  \sched{orbit-kv} improves over \sched{prefill-decode}
+by 93.62\% in p50 end-to-end latency by selecting a contact-rich KV
+residency node.}
+\label{fig:stage09}
+\end{figure}
+
+\subsection{Energy and latency tradeoff}
+
+Figure~\ref{fig:energy-latency} plots the latency/energy tradeoff across
+the controlled KV split and contact-delivery fixtures.  The main lesson is
+that latency improvements are not free.  In stage 08, both phase-split
+policies cut p50 end-to-end latency but increase energy from 0.0178 kWh to
+0.0482 kWh.  In stage 09, \system{} consumes more energy than
+\sched{prefill-decode} (0.0395 kWh versus 0.0310 kWh) while dramatically
+reducing delivery-aware end-to-end latency and SLO violations.  The
+verifier schema keeps these dimensions visible, which prevents the paper
+from optimizing only for latency.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{energy_latency_tradeoff.pdf}
+\caption{Energy and latency tradeoff across the controlled KV split and
+contact-delivery fixtures.  Latency improvements can increase energy, so
+the evaluation reports both dimensions rather than a single leaderboard.}
+\label{fig:energy-latency}
+\end{figure}
+
+\section{Failure Analysis and Validity}
+
+\paragraph{Capacity-stress baselines.}
+The minimal scheduler compare has near-total SLO violation for all
+schedulers.  This does not mean the policies are production failures in a
+real deployment; it means the fixture is intentionally over-constrained for
+the configured satellite compute budgets.  We use it as a starting point
+because a top-tier systems paper should show the simple baseline before
+introducing a specialized optimizer.
+
+\paragraph{Mission-planner infeasibility.}
+The mission-planner portfolio is useful because it exercises task
+dependencies, transfers, contacts, and artifact locations.  In the current
+fixture, it is mainly failure evidence.  We therefore cite it as part of the
+baseline ladder and not as a successful optimizer.
+
+\paragraph{Backend-specific objectives.}
+OR-Tools, HiGHS, and internal BnB raw objectives are backend-specific.  The
+paper compares imported-plan verifier fields: quality objective, accepted
+gates, validity, quality gap, and fingerprint.  This is why
+Table~\ref{tab:solver} includes both raw and imported objectives.
+
+\paragraph{No reasoning-model quality claim.}
+The stage-07 reasoning hybrid probe records total
+\texttt{reasoning\_tokens\_used=0}.  The reasoning scheduler also matches
+greedy on the reported Starlink-slice serving metrics.  We therefore
+discuss reasoning only as a future solver-pruned ranker, not as a current
+quality or optimization result.
+
+\paragraph{Stage-08 scope.}
+Stage 08 is a controlled heterogeneous KV split microbenchmark.  It
+supports the statement that \sched{prefill-decode} and \sched{orbit-kv}
+both beat greedy.  It does not support the statement that \system{} beats
+the DistServe/Mooncake-style phase-split baseline.
+
+\paragraph{Stage-09 scope.}
+Stage 09 is opt-in and controlled.  The fixture uses sampled ECI
+ephemerides, three satellites, three active initial ISL links, and two
+forecast contact windows.  The contact-delivery latency switch is enabled
+explicitly.  The result is evidence for the contact-rich residency
+mechanism, not for Starlink-scale or real-TLE robustness.
+
+\section{Next Autonomous Optimization Plan}
+
+The evidence supports one bounded project-specific mechanism.  The next
+loop should add new optimizers one at a time, with explicit
+\texttt{paper\_basis} entries and verifier replay before paper-facing
+claims:
+
+\begin{enumerate}
+\item \textbf{Orbit-aware KV residency v2.}  Extend \system{} from
+      single-step scoring to short lookahead over decode windows, memory
+      pressure, ISL risk, and ground-contact opportunity.  Gate it first
+      against greedy and \sched{prefill-decode} on the stage-08 and
+      stage-09 fixtures.
+\item \textbf{Eclipse-risk pricing.}  Compare soft eclipse and energy-risk
+      penalties against hard eclipse constraints.  Report latency, energy,
+      SLO violation, and accepted-gate deltas.
+\item \textbf{Solver-pruned reasoning ranker.}  Generate only
+      verifier-feasible prefill/decode/KV triples, ask a reasoning model to
+      rank them, and reject invalid output.  Claim model quality only after
+      a future manifest records a configured endpoint and nonzero reasoning
+      tokens.
+\item \textbf{Rolling-horizon bound prediction.}  Predict when a short
+      lookahead is sufficient from contact density, task count, satellite
+      count, model dimensions, objective gap, and plan-fingerprint
+      stability.
+\item \textbf{Robust TLE/contact scheduling.}  Perturb ephemerides and
+      contact windows, then report degradation curves, accepted gates, SLO
+      changes, energy sensitivity, and plan-fingerprint stability before
+      making real-TLE robustness claims.
+\end{enumerate}
+
+\section{Conclusion}
+
+Orbital LLM serving makes KV-cache residency and future delivery contact
+scheduling decisions.  The current evidence does not justify a broad claim
+that a new heuristic dominates all baselines.  It does justify a
+baseline-first systems methodology and a narrow contact-aware KV residency
+mechanism.  Starting from greedy and scheduler-compare baselines, importing
+external solver plans through a common verifier, and preserving
+paper-basis lineage keeps the evaluation honest.  Under that discipline,
+the controlled stage-09 result shows why contact-rich KV residency matters:
+when delivery contact dominates end-to-end latency, the best decode/KV node
+is not necessarily the locally compute-attractive one.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

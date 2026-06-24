@@ -1,0 +1,48 @@
+schema: research-workflow/v0.1
+name: orbstack-loop-engine-workflow
+version: "0.1.0"
+description: "Evidence-bounded workflow for orbital LLM scheduling research loops."
+inputs:
+  - source_repo
+  - scenario_files
+  - solver_backend
+  - research_question
+outputs:
+  - loop_manifest
+  - paper
+  - skill
+  - benchmark_report
+stages:
+  - id: inspect
+    name: Inspect Existing Evidence
+    instructions: "Read the existing manifest, summary, run log, and paper workflow outputs before making any claim."
+  - id: baseline
+    name: Reproduce Baselines
+    instructions: "Run scheduler baseline, constraint ablation, and mission planner portfolio stages."
+  - id: solver-replay
+    name: Verify Solver Evidence
+    instructions: "Run or inspect CP-SAT, HiGHS, and internal backend outputs through imported-plan verifier gates."
+  - id: optimizer-probe
+    name: Probe KV And Contact Optimizers
+    instructions: "Run orbit-kv and prefill-decode comparisons on controlled KV/contact scenarios and record deltas."
+  - id: claim-audit
+    name: Audit Claim Boundary
+    instructions: "Separate allowed claims from blocked claims before updating the paper or public asset text."
+  - id: package
+    name: Package Research Asset
+    instructions: "Update asset.yaml, paper render targets, skill, workflow, experiment manifest, and benchmark gates."
+quality_gates:
+  - id: manifest-present
+    check: "experiments/runs/current/manifest.json exists"
+  - id: paper-present
+    check: "paper/main.pdf and at least one source render target exist"
+  - id: skill-present
+    check: "skill/orbstack-loop-engine/SKILL.md and skill.yaml exist"
+  - id: claim-boundary-present
+    check: "README and paper summary state allowed and blocked claims"
+tools:
+  - rtk
+  - cargo
+  - python3
+  - ortools-python
+  - research-network-cli

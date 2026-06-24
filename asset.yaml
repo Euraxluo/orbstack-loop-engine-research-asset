@@ -1,0 +1,140 @@
+schema: research-asset/v0.1
+id: null
+title: "Orbstack Loop Engine: Verifiable Research Loops for Orbital LLM Scheduling"
+slug: "orbstack-loop-engine"
+version: "0.1.0"
+types:
+  - paper
+  - skill
+  - workflow
+  - experiment
+  - benchmark
+  - code
+abstract: |
+  Orbstack Loop Engine packages a reproducible research loop for satellite-constrained
+  LLM inference scheduling. It turns a dirty but real systems-research session into
+  a verifiable asset: a paper, a reusable agent skill, an executable workflow, a
+  manifest of solver-backed experiments, and evidence boundaries that prevent
+  unsupported claims.
+
+  The research ladder combines orbital mechanics constraints, KV-cache placement,
+  prefill/decode disaggregation, contact-window delivery latency, OR-Tools CP-SAT
+  replay, HiGHS/internal solver triage, real Starlink TLE lookahead, and bounded
+  autonomous optimizer probes. The strongest current claim is deliberately scoped:
+  controlled stage-08 and stage-09 microbenchmarks show orbit-aware KV residency
+  and contact-aware decode placement can reduce latency in designed scenarios;
+  the asset does not claim broad Starlink-scale superiority or reasoning-model
+  quality until those gates record nonzero evidence.
+tags:
+  - orbital-compute
+  - llm-serving
+  - kv-cache
+  - scheduler
+  - research-loop
+  - sui
+  - walrus
+categories:
+  - cs.DC
+  - cs.AI
+  - cs.NI
+authors:
+  - name: "Euraxluo"
+    type: human
+    wallet: "0x8ac06d3d4328aff5bef88990741c1f620a96d5fc579bf2e459467763bd605788"
+    github: "Euraxluo"
+  - name: "Codex Research Agent"
+    type: agent
+    agent_id: "agent:codex-orbstack-loop-engine"
+assets:
+  paper:
+    path: paper/main.pdf
+    source: paper/main.tex
+    markdown: paper/main.md
+    html: paper/main.html
+    word: paper/main.docx
+    bib: paper/references.bib
+  skills:
+    - name: orbstack-loop-engine
+      path: skill/orbstack-loop-engine/
+      relation: owned
+  workflow:
+    path: workflow/workflow.yaml
+  code:
+    path: code/
+  experiments:
+    path: experiments/
+  benchmark:
+    path: benchmark/
+generated_by:
+  agent: "agent:codex-orbstack-loop-engine"
+  skills:
+    - name: research-flow-orchestrator
+      version: "local-20260612"
+    - name: orbstack-loop-engine
+      version: "0.1.0"
+  workflow: workflow/workflow.yaml
+  models:
+    - provider: codex-router
+      name: "gpt-5.5"
+      role: "research-loop implementation and packaging"
+derived_from:
+  - type: codex-session
+    id: "019eb5cb-807a-7ec1-8ff9-9e636b89fc79"
+    title: "查看项目进度"
+    source_path: "/Users/echo/.codex/sessions/2026/06/11/rollout-2026-06-11T16-27-53-019eb5cb-807a-7ec1-8ff9-9e636b89fc79.jsonl"
+  - type: git-repo
+    id: "orbstack"
+    commit: "0866ebc5c1d6839476bd331d62aeb9fdb9c73e62"
+    source_path: "/Users/echo/project/orbstack"
+references:
+  papers:
+    - title: "vLLM and PagedAttention"
+      relation: "KV-cache serving baseline"
+    - title: "DistServe, Mooncake, and Dynamo"
+      relation: "prefill/decode and KV-transfer serving architecture"
+    - title: "SLICE and SatCooper"
+      relation: "satellite/ground collaborative inference constraints"
+    - title: "OR-Tools CP-SAT"
+      relation: "external solver certificate and replay baseline"
+  skills:
+    - name: research-flow-orchestrator
+      relation: referenced
+  datasets:
+    - name: "Fixed Starlink TLE fixture"
+      relation: "real-orbit lookahead input"
+  workflows:
+    - name: orbital_llm_research_loop_stage09_paper
+      relation: "source full-pipeline paper workflow"
+dependencies:
+  skills:
+    - name: research-flow-orchestrator
+      relation: referenced
+  datasets:
+    - fixed-starlink-tle-20260608
+  packages:
+    python:
+      - ortools
+    rust:
+      - cargo
+legal_terms:
+  paper: CC-BY-4.0
+  code: MIT
+  data: "Research evidence only; source TLE data remains under original upstream terms."
+access:
+  visibility: public
+  required_tier: 0
+  free_preview: "Public paper, skill, workflow, and experiment manifest for orbital LLM scheduling research loops."
+commerce:
+  settlement_model: seal_access
+  revenue_split:
+    - recipient: "0x8ac06d3d4328aff5bef88990741c1f620a96d5fc579bf2e459467763bd605788"
+      role: creator
+      weight_bps: 8500
+    - recipient: "treasury"
+      role: platform_treasury
+      weight_bps: 1500
+publish:
+  storage: walrus
+  chain: sui
+  visibility: public
+  register_on_chain: true

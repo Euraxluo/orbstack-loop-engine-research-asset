@@ -1,0 +1,1139 @@
+{
+  "version": "orbital-research-loop/v1",
+  "run_id": "research-loop-20260612T073034Z",
+  "repo_root": "/Users/echo/project/orbstack",
+  "output_dir": "/Users/echo/project/orbstack/results/research-loop/current",
+  "started_utc": "2026-06-12T07:30:34.635510+00:00",
+  "dry_run": false,
+  "loop_contract": {
+    "progression": [
+      "simple greedy/MILP/reasoning scheduler baseline",
+      "paper-inspired constraint, mission-planner, solver, and disaggregation baselines",
+      "frontier reproduction over bounded real-orbit inputs",
+      "autonomous project-specific optimizers with explicit paper/system ancestry"
+    ],
+    "literature_anchor_required_for_new_optimization_claims": true,
+    "claim_boundary": "Do not generalize controlled microbenchmark gains to Starlink-scale or real-TLE workloads, and do not claim reasoning-model quality without nonzero reasoning_tokens_used."
+  },
+  "stages": [
+    {
+      "stage_id": "00_scheduler_baseline",
+      "title": "Greedy/MILP/reasoning scheduler baseline",
+      "tier": "baseline",
+      "paper_basis": [
+        "vLLM/PagedAttention: KV-cache-aware serving baseline",
+        "Mooncake/DistServe: prefill-decode separation motivates later stages"
+      ],
+      "hypothesis": "The existing workload and orbital constraints should produce a stable baseline report before deeper optimization.",
+      "acceptance_gate": "command_success_and_output_present",
+      "requirement_status": [],
+      "commands": [
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "compare",
+            "--scenario",
+            "scenarios/minimal.toml",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/00-minimal-comparison.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 116851.90533299465,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.32s\n     Running `target/debug/cli compare --scenario scenarios/minimal.toml --output /Users/echo/project/orbstack/results/research-loop/current/00-minimal-comparison.json`\n"
+        }
+      ],
+      "outputs": [
+        "/Users/echo/project/orbstack/results/research-loop/current/00-minimal-comparison.json"
+      ],
+      "status": "passed",
+      "output_summaries": [
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/00-minimal-comparison.json",
+          "present": true,
+          "kind": "scheduler_report_array",
+          "count": 3,
+          "schedulers": [
+            {
+              "scheduler": "greedy",
+              "ttft_p50_ms": 742763.079883,
+              "e2e_p50_ms": 1096924.590289,
+              "slo_violation_rate": 0.99833748960931,
+              "tokens_per_second": 21.473206018518518,
+              "energy_kwh": 22.254691543151377,
+              "reasoning_tokens_used": 0
+            },
+            {
+              "scheduler": "reasoning",
+              "ttft_p50_ms": 742763.079883,
+              "e2e_p50_ms": 1096924.590289,
+              "slo_violation_rate": 0.99833748960931,
+              "tokens_per_second": 21.473206018518518,
+              "energy_kwh": 22.254691543151377,
+              "reasoning_tokens_used": 0
+            },
+            {
+              "scheduler": "milp",
+              "ttft_p50_ms": 948951.425648,
+              "e2e_p50_ms": 1304458.069695,
+              "slo_violation_rate": 0.9933499584372403,
+              "tokens_per_second": 21.36253472222222,
+              "energy_kwh": 26.118637082334534,
+              "reasoning_tokens_used": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage_id": "01_constraint_ablation",
+      "title": "Orbit-constraint ablation",
+      "tier": "paper-inspired",
+      "paper_basis": [
+        "SLICE and SatCooper style satellite/ground inference constraints",
+        "Standard systems ablation methodology for isolating constraint value"
+      ],
+      "hypothesis": "Removing ISL, eclipse, or contact constraints should expose which orbital constraint currently dominates the scheduler state.",
+      "acceptance_gate": "command_success_and_output_present",
+      "requirement_status": [],
+      "commands": [
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "compare",
+            "--scenario",
+            "scenarios/starlink_slice.toml",
+            "--disable-isl",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/01-starlink-no-isl.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 264474.37466602423,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s\n     Running `target/debug/cli compare --scenario scenarios/starlink_slice.toml --disable-isl --output /Users/echo/project/orbstack/results/research-loop/current/01-starlink-no-isl.json`\n"
+        },
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "compare",
+            "--scenario",
+            "scenarios/starlink_slice.toml",
+            "--disable-eclipse",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/01-starlink-no-eclipse.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 175357.17437500716,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s\n     Running `target/debug/cli compare --scenario scenarios/starlink_slice.toml --disable-eclipse --output /Users/echo/project/orbstack/results/research-loop/current/01-starlink-no-eclipse.json`\n"
+        },
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "compare",
+            "--scenario",
+            "scenarios/starlink_slice.toml",
+            "--disable-contact",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/01-starlink-no-contact.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 92530.3711250017,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s\n     Running `target/debug/cli compare --scenario scenarios/starlink_slice.toml --disable-contact --output /Users/echo/project/orbstack/results/research-loop/current/01-starlink-no-contact.json`\n"
+        }
+      ],
+      "outputs": [
+        "/Users/echo/project/orbstack/results/research-loop/current/01-starlink-no-isl.json",
+        "/Users/echo/project/orbstack/results/research-loop/current/01-starlink-no-eclipse.json",
+        "/Users/echo/project/orbstack/results/research-loop/current/01-starlink-no-contact.json"
+      ],
+      "status": "passed",
+      "output_summaries": [
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/01-starlink-no-isl.json",
+          "present": true,
+          "kind": "scheduler_report_array",
+          "count": 3,
+          "schedulers": [
+            {
+              "scheduler": "greedy",
+              "ttft_p50_ms": 461966.397175,
+              "e2e_p50_ms": 606011.067366,
+              "slo_violation_rate": 0.9993164730006835,
+              "tokens_per_second": 69.60515046296297,
+              "energy_kwh": 73.75680464402019,
+              "reasoning_tokens_used": 0
+            },
+            {
+              "scheduler": "reasoning",
+              "ttft_p50_ms": 461966.397175,
+              "e2e_p50_ms": 606011.067366,
+              "slo_violation_rate": 0.9993164730006835,
+              "tokens_per_second": 69.60515046296297,
+              "energy_kwh": 73.75680464402019,
+              "reasoning_tokens_used": 0
+            },
+            {
+              "scheduler": "milp",
+              "ttft_p50_ms": 532766.38974,
+              "e2e_p50_ms": 675467.60114,
+              "slo_violation_rate": 0.9993164730006835,
+              "tokens_per_second": 69.60515046296297,
+              "energy_kwh": 82.94555464402038,
+              "reasoning_tokens_used": 0
+            }
+          ]
+        },
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/01-starlink-no-eclipse.json",
+          "present": true,
+          "kind": "scheduler_report_array",
+          "count": 3,
+          "schedulers": [
+            {
+              "scheduler": "greedy",
+              "ttft_p50_ms": 461966.397175,
+              "e2e_p50_ms": 606011.067366,
+              "slo_violation_rate": 0.9993164730006835,
+              "tokens_per_second": 69.60515046296297,
+              "energy_kwh": 73.75680464402019,
+              "reasoning_tokens_used": 0
+            },
+            {
+              "scheduler": "reasoning",
+              "ttft_p50_ms": 461966.397175,
+              "e2e_p50_ms": 606011.067366,
+              "slo_violation_rate": 0.9993164730006835,
+              "tokens_per_second": 69.60515046296297,
+              "energy_kwh": 73.75680464402019,
+              "reasoning_tokens_used": 0
+            },
+            {
+              "scheduler": "milp",
+              "ttft_p50_ms": 532766.38974,
+              "e2e_p50_ms": 675467.60114,
+              "slo_violation_rate": 0.9993164730006835,
+              "tokens_per_second": 69.60515046296297,
+              "energy_kwh": 82.94555464402038,
+              "reasoning_tokens_used": 0
+            }
+          ]
+        },
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/01-starlink-no-contact.json",
+          "present": true,
+          "kind": "scheduler_report_array",
+          "count": 3,
+          "schedulers": [
+            {
+              "scheduler": "greedy",
+              "ttft_p50_ms": 461966.397175,
+              "e2e_p50_ms": 606011.067366,
+              "slo_violation_rate": 0.9993164730006835,
+              "tokens_per_second": 69.60515046296297,
+              "energy_kwh": 73.75680464402019,
+              "reasoning_tokens_used": 0
+            },
+            {
+              "scheduler": "reasoning",
+              "ttft_p50_ms": 461966.397175,
+              "e2e_p50_ms": 606011.067366,
+              "slo_violation_rate": 0.9993164730006835,
+              "tokens_per_second": 69.60515046296297,
+              "energy_kwh": 73.75680464402019,
+              "reasoning_tokens_used": 0
+            },
+            {
+              "scheduler": "milp",
+              "ttft_p50_ms": 532766.38974,
+              "e2e_p50_ms": 675467.60114,
+              "slo_violation_rate": 0.9993164730006835,
+              "tokens_per_second": 69.60515046296297,
+              "energy_kwh": 82.94555464402038,
+              "reasoning_tokens_used": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage_id": "02_mission_planner_portfolio",
+      "title": "Mission planner portfolio",
+      "tier": "paper-inspired",
+      "paper_basis": [
+        "RotaStellar-style orbital compute mission DAG planning",
+        "Classical earliest-feasible and cost-aware scheduling baselines"
+      ],
+      "hypothesis": "A portfolio of heuristic planners gives a stronger operational baseline than direct request placement alone.",
+      "acceptance_gate": "command_success_and_output_present",
+      "requirement_status": [],
+      "commands": [
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "compare-mission",
+            "--scenario",
+            "scenarios/cae_minimal.toml",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/02-cae-mission-compare.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 3173.752707982203,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.25s\n     Running `target/debug/cli compare-mission --scenario scenarios/cae_minimal.toml --output /Users/echo/project/orbstack/results/research-loop/current/02-cae-mission-compare.json`\n"
+        }
+      ],
+      "outputs": [
+        "/Users/echo/project/orbstack/results/research-loop/current/02-cae-mission-compare.json"
+      ],
+      "status": "passed",
+      "output_summaries": [
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/02-cae-mission-compare.json",
+          "present": true,
+          "kind": "object",
+          "plan_count": 5,
+          "planners": [
+            {
+              "planner": "beam-search",
+              "infeasible": true,
+              "quality_objective": null
+            },
+            {
+              "planner": "cost-aware",
+              "infeasible": true,
+              "quality_objective": null
+            },
+            {
+              "planner": "earliest-feasible",
+              "infeasible": true,
+              "quality_objective": null
+            },
+            {
+              "planner": "ground-preferred",
+              "infeasible": true,
+              "quality_objective": null
+            },
+            {
+              "planner": "ortools-python",
+              "infeasible": true,
+              "quality_objective": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage_id": "03_external_cp_sat",
+      "title": "OR-Tools CP-SAT mission solve",
+      "tier": "paper-inspired",
+      "paper_basis": [
+        "Google OR-Tools CP-SAT interval/cumulative scheduling model",
+        "External solver certificate as a small-instance quality anchor"
+      ],
+      "hypothesis": "The mission model should be importable from an external CP-SAT solution and verified by the simulator-side replay checks.",
+      "acceptance_gate": "command_success_and_output_present",
+      "requirement_status": [
+        "ortools=9.15.6755"
+      ],
+      "commands": [
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "solve-scenario",
+            "--scenario",
+            "scenarios/cae_minimal.toml",
+            "--preset",
+            "llm-serving",
+            "--output-scenario",
+            "/Users/echo/project/orbstack/results/research-loop/current/03-cae-resolved.toml",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/03-cae-solve-scenario.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 9867.027291998966,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running `target/debug/cli solve-scenario --scenario scenarios/cae_minimal.toml --preset llm-serving --output-scenario /Users/echo/project/orbstack/results/research-loop/current/03-cae-resolved.toml --output /Users/echo/project/orbstack/results/research-loop/current/03-cae-solve-scenario.json`\n"
+        },
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "solve-mission-model",
+            "--scenario",
+            "/Users/echo/project/orbstack/results/research-loop/current/03-cae-resolved.toml",
+            "--backend",
+            "ortools-python",
+            "--model-output",
+            "/Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.lp",
+            "--solution-output",
+            "/Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.solution.json",
+            "--plan-output",
+            "/Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.plan.json",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.report.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 1100.150999991456,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running `target/debug/cli solve-mission-model --scenario /Users/echo/project/orbstack/results/research-loop/current/03-cae-resolved.toml --backend ortools-python --model-output /Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.lp --solution-output /Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.solution.json --plan-output /Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.plan.json --output /Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.report.json`\n"
+        }
+      ],
+      "outputs": [
+        "/Users/echo/project/orbstack/results/research-loop/current/03-cae-solve-scenario.json",
+        "/Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.report.json",
+        "/Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.solution.json",
+        "/Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.plan.json"
+      ],
+      "status": "passed",
+      "output_summaries": [
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/03-cae-solve-scenario.json",
+          "present": true,
+          "kind": "object"
+        },
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.report.json",
+          "present": true,
+          "kind": "external-mission-solver-report/v1",
+          "success": true,
+          "status": "optimal",
+          "backend": "ortools-python",
+          "objective_value": 57.869,
+          "best_bound": 57.869,
+          "optimality_gap": 0.0,
+          "imported_plan_fingerprint": "sha256:9950b8fe25f49b67ddcfbe8b22d322ff85d54d3488ca64cda38b63bb49909edc",
+          "model_dimensions": {
+            "rows": 48,
+            "binaries": 14,
+            "bounds": 7
+          }
+        },
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.solution.json",
+          "present": true,
+          "kind": "object",
+          "status": "optimal",
+          "backend": "ortools-python"
+        },
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/03-cae-ortools.plan.json",
+          "present": true,
+          "kind": "object",
+          "satellite_count": 1
+        }
+      ]
+    },
+    {
+      "stage_id": "04_solver_backend_triage",
+      "title": "Solver backend triage and replay",
+      "tier": "paper-inspired",
+      "paper_basis": [
+        "MILP/CP-SAT backend comparison for solver-quality calibration",
+        "Verifier-normalized objective comparison across backends"
+      ],
+      "hypothesis": "OR-Tools, HiGHS, and internal BnB should be reported with a common business-verifier objective before comparing raw solver objectives.",
+      "acceptance_gate": "command_success_and_output_present",
+      "requirement_status": [
+        "ortools=9.15.6755"
+      ],
+      "commands": [
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "solve-scenario",
+            "--scenario",
+            "scenarios/cae_minimal.toml",
+            "--preset",
+            "llm-serving",
+            "--output-scenario",
+            "/Users/echo/project/orbstack/results/research-loop/current/04-cae-resolved.toml",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/04-cae-solve-scenario.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 9900.907750008628,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s\n     Running `target/debug/cli solve-scenario --scenario scenarios/cae_minimal.toml --preset llm-serving --output-scenario /Users/echo/project/orbstack/results/research-loop/current/04-cae-resolved.toml --output /Users/echo/project/orbstack/results/research-loop/current/04-cae-solve-scenario.json`\n"
+        },
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "solver-backends",
+            "--scenario",
+            "/Users/echo/project/orbstack/results/research-loop/current/04-cae-resolved.toml",
+            "--output-dir",
+            "/Users/echo/project/orbstack/results/research-loop/current/04-solver-backends",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/04-solver-backends.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 1182.3448330105748,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running `target/debug/cli solver-backends --scenario /Users/echo/project/orbstack/results/research-loop/current/04-cae-resolved.toml --output-dir /Users/echo/project/orbstack/results/research-loop/current/04-solver-backends --output /Users/echo/project/orbstack/results/research-loop/current/04-solver-backends.json`\n"
+        },
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "verify-solver-backends",
+            "--report",
+            "/Users/echo/project/orbstack/results/research-loop/current/04-solver-backends.json",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/04-solver-backends.verify.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 855.436916986946,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s\n     Running `target/debug/cli verify-solver-backends --report /Users/echo/project/orbstack/results/research-loop/current/04-solver-backends.json --output /Users/echo/project/orbstack/results/research-loop/current/04-solver-backends.verify.json`\n"
+        }
+      ],
+      "outputs": [
+        "/Users/echo/project/orbstack/results/research-loop/current/04-cae-solve-scenario.json",
+        "/Users/echo/project/orbstack/results/research-loop/current/04-solver-backends.json",
+        "/Users/echo/project/orbstack/results/research-loop/current/04-solver-backends.verify.json"
+      ],
+      "status": "passed",
+      "output_summaries": [
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/04-cae-solve-scenario.json",
+          "present": true,
+          "kind": "object"
+        },
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/04-solver-backends.json",
+          "present": true,
+          "kind": "solver-backends-report/v1"
+        },
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/04-solver-backends.verify.json",
+          "present": true,
+          "kind": "object",
+          "check_count": 4
+        }
+      ]
+    },
+    {
+      "stage_id": "05_real_input_scale",
+      "title": "Real-input scale validation",
+      "tier": "paper-inspired",
+      "paper_basis": [
+        "Benchmark scaling methodology over fixed real TLE evidence",
+        "CP-SAT bounded solve reports for reproducible operational loads"
+      ],
+      "hypothesis": "The loop should keep a scale gate that proves generated real-input mission DAGs remain accepted as task counts grow.",
+      "acceptance_gate": "command_success_and_output_present",
+      "requirement_status": [
+        "ortools=9.15.6755"
+      ],
+      "commands": [
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "validate-scale",
+            "--tasks",
+            "24",
+            "--satellites",
+            "3",
+            "--ground-every",
+            "6",
+            "--solver-backend",
+            "ortools-python",
+            "--output-dir",
+            "/Users/echo/project/orbstack/results/research-loop/current/05-scale",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/05-scale.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 1267.8227920259815,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running `target/debug/cli validate-scale --tasks 24 --satellites 3 --ground-every 6 --solver-backend ortools-python --output-dir /Users/echo/project/orbstack/results/research-loop/current/05-scale --output /Users/echo/project/orbstack/results/research-loop/current/05-scale.json`\n"
+        }
+      ],
+      "outputs": [
+        "/Users/echo/project/orbstack/results/research-loop/current/05-scale.json"
+      ],
+      "status": "passed",
+      "output_summaries": [
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/05-scale.json",
+          "present": true,
+          "kind": "scale-validation-report/v1",
+          "accepted": true,
+          "solver_backend": "ortools-python",
+          "imported_plan_fingerprint": "sha256:7c53947557326f3a3879f9012217fbd686103fb092bfb03f8268413ccf0d3785",
+          "task_count": 24,
+          "satellite_count": 3,
+          "gate_count": 6,
+          "passed_gate_count": 6
+        }
+      ]
+    },
+    {
+      "stage_id": "06_starlink_lookahead",
+      "title": "Bounded Starlink lookahead",
+      "tier": "frontier-reproduction",
+      "paper_basis": [
+        "Rolling-horizon scheduling for dynamic resource-constrained systems",
+        "Real Starlink TLE fixture as an orbit-aware evidence source"
+      ],
+      "hypothesis": "A bounded forecast should keep frontier-size constellation models solvable while preserving real orbital provenance.",
+      "acceptance_gate": "command_success_and_output_present",
+      "requirement_status": [
+        "ortools=9.15.6755",
+        "scenarios/starlink_latest_mission.toml=present"
+      ],
+      "commands": [
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "solve-mission-model",
+            "--scenario",
+            "scenarios/starlink_latest_mission.toml",
+            "--backend",
+            "ortools-python",
+            "--model-output",
+            "/Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.lp",
+            "--solution-output",
+            "/Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.solution.json",
+            "--plan-output",
+            "/Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.plan.json",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.report.json"
+          ],
+          "env": {
+            "ORBITAL_MISSION_FORECAST_HORIZON_HOURS": "1",
+            "ORBITAL_ORTOOLS_TIME_LIMIT_SECS": "5"
+          },
+          "exit_code": 0,
+          "elapsed_ms": 2467.9320419963915,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s\n     Running `target/debug/cli solve-mission-model --scenario scenarios/starlink_latest_mission.toml --backend ortools-python --model-output /Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.lp --solution-output /Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.solution.json --plan-output /Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.plan.json --output /Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.report.json`\n"
+        }
+      ],
+      "outputs": [
+        "/Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.report.json",
+        "/Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.solution.json",
+        "/Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.plan.json"
+      ],
+      "status": "passed",
+      "output_summaries": [
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.report.json",
+          "present": true,
+          "kind": "external-mission-solver-report/v1",
+          "success": true,
+          "status": "optimal",
+          "backend": "ortools-python",
+          "objective_value": 5.523,
+          "best_bound": 5.523,
+          "optimality_gap": 0.0,
+          "imported_plan_fingerprint": "sha256:61c3da22e57acadccee719fa7da17430b6bd3193b3ffde80b1ff0a57efe85e8c",
+          "model_dimensions": {
+            "rows": 475,
+            "binaries": 161,
+            "bounds": 7
+          }
+        },
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.solution.json",
+          "present": true,
+          "kind": "object",
+          "status": "optimal",
+          "backend": "ortools-python"
+        },
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/06-starlink-1h.plan.json",
+          "present": true,
+          "kind": "object",
+          "satellite_count": 12
+        }
+      ]
+    },
+    {
+      "stage_id": "07_reasoning_hybrid_probe",
+      "title": "Reasoning/hybrid scheduler probe",
+      "tier": "autonomous-research",
+      "paper_basis": [
+        "Reasoning-model scheduler as the project research contribution",
+        "Hybrid feasibility-filter plus reasoning-ranker from paper outline"
+      ],
+      "hypothesis": "After solver-backed baselines, the next gain should come from ranking solver-pruned feasible candidates with a reasoning model. Without an API endpoint this stage records deterministic fallback.",
+      "acceptance_gate": "command_success_and_reasoning_tokens_or_documented_fallback_present",
+      "requirement_status": [],
+      "commands": [
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "compare",
+            "--scenario",
+            "scenarios/starlink_slice.toml",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/07-reasoning-hybrid-probe.json"
+          ],
+          "env": {
+            "ORBITAL_REASONING_PROMPT_FORMAT": "hybrid-json"
+          },
+          "exit_code": 0,
+          "elapsed_ms": 269143.6872080085,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s\n     Running `target/debug/cli compare --scenario scenarios/starlink_slice.toml --output /Users/echo/project/orbstack/results/research-loop/current/07-reasoning-hybrid-probe.json`\n"
+        }
+      ],
+      "outputs": [
+        "/Users/echo/project/orbstack/results/research-loop/current/07-reasoning-hybrid-probe.json"
+      ],
+      "status": "passed",
+      "output_summaries": [
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/07-reasoning-hybrid-probe.json",
+          "present": true,
+          "kind": "scheduler_report_array",
+          "count": 3,
+          "schedulers": [
+            {
+              "scheduler": "greedy",
+              "ttft_p50_ms": 461966.397175,
+              "e2e_p50_ms": 606011.067366,
+              "slo_violation_rate": 0.9993164730006835,
+              "tokens_per_second": 69.60515046296297,
+              "energy_kwh": 73.75680464402019,
+              "reasoning_tokens_used": 0
+            },
+            {
+              "scheduler": "reasoning",
+              "ttft_p50_ms": 461966.397175,
+              "e2e_p50_ms": 606011.067366,
+              "slo_violation_rate": 0.9993164730006835,
+              "tokens_per_second": 69.60515046296297,
+              "energy_kwh": 73.75680464402019,
+              "reasoning_tokens_used": 0
+            },
+            {
+              "scheduler": "milp",
+              "ttft_p50_ms": 532766.38974,
+              "e2e_p50_ms": 675467.60114,
+              "slo_violation_rate": 0.9993164730006835,
+              "tokens_per_second": 69.60515046296297,
+              "energy_kwh": 82.94555464402038,
+              "reasoning_tokens_used": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage_id": "08_orbit_kv_residency",
+      "title": "Orbit-aware KV residency scheduler",
+      "tier": "autonomous-optimizer",
+      "paper_basis": [
+        "Novelty-check target: orbit-aware KV residency plus prefill/decode routing",
+        "Mooncake/Dynamo KV-centric serving adapted to contact/ISL/eclipse constraints",
+        "DistServe-style prefill/decode disaggregation under heterogeneous nodes"
+      ],
+      "hypothesis": "A lightweight orbit-aware KV policy should emit replayable score traces and beat greedy on a discriminative split-prefill scenario where the fastest prefill node cannot retain the full KV cache.",
+      "acceptance_gate": "command_success_prefill_decode_trace_orbit_kv_trace_and_split_latency_gain_present",
+      "requirement_status": [],
+      "commands": [
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "inspect-constellation",
+            "--scenario",
+            "scenarios/kv_residency_split.toml",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/08-kv-split-inspection.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 1162.0314169849735,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.37s\n     Running `target/debug/cli inspect-constellation --scenario scenarios/kv_residency_split.toml --output /Users/echo/project/orbstack/results/research-loop/current/08-kv-split-inspection.json`\n"
+        },
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "compare",
+            "--scenario",
+            "scenarios/kv_residency_split.toml",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/08-kv-split-comparison.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 880.7485419965815,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running `target/debug/cli compare --scenario scenarios/kv_residency_split.toml --output /Users/echo/project/orbstack/results/research-loop/current/08-kv-split-comparison.json`\n"
+        },
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "run",
+            "--scenario",
+            "scenarios/starlink_slice.toml",
+            "--scheduler",
+            "orbit-kv",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/08-starlink-orbit-kv-smoke.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 88761.88937501865,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s\n     Running `target/debug/cli run --scenario scenarios/starlink_slice.toml --scheduler orbit-kv --output /Users/echo/project/orbstack/results/research-loop/current/08-starlink-orbit-kv-smoke.json`\n"
+        }
+      ],
+      "outputs": [
+        "/Users/echo/project/orbstack/results/research-loop/current/08-kv-split-inspection.json",
+        "/Users/echo/project/orbstack/results/research-loop/current/08-kv-split-comparison.json",
+        "/Users/echo/project/orbstack/results/research-loop/current/08-starlink-orbit-kv-smoke.json"
+      ],
+      "status": "passed",
+      "output_summaries": [
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/08-kv-split-inspection.json",
+          "present": true,
+          "kind": "object",
+          "satellite_count": 3
+        },
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/08-kv-split-comparison.json",
+          "present": true,
+          "kind": "scheduler_report_array",
+          "count": 4,
+          "schedulers": [
+            {
+              "scheduler": "greedy",
+              "ttft_p50_ms": 506946.5073236667,
+              "e2e_p50_ms": 748514.7240766666,
+              "slo_violation_rate": 0.0,
+              "tokens_per_second": 0.4125,
+              "energy_kwh": 0.017781598725837497,
+              "reasoning_tokens_used": 0
+            },
+            {
+              "scheduler": "prefill-decode",
+              "ttft_p50_ms": 64941.31549348,
+              "e2e_p50_ms": 306509.53224648,
+              "slo_violation_rate": 0.0,
+              "tokens_per_second": 0.4125,
+              "energy_kwh": 0.04824219399892697,
+              "reasoning_tokens_used": 0,
+              "evidence_version": "prefill-decode-schedule-trace/v1",
+              "prefill_decode_trace_present": true,
+              "prefill_decode_candidate_count": 6,
+              "prefill_decode_selected_assignment_count": 1,
+              "prefill_decode_split_assignment_count": 1,
+              "prefill_decode_estimated_kv_transfer_gb": 0.268435456,
+              "prefill_decode_estimated_kv_transfer_ms": 21.47483648
+            },
+            {
+              "scheduler": "orbit-kv",
+              "ttft_p50_ms": 64941.31549348,
+              "e2e_p50_ms": 306509.53224648,
+              "slo_violation_rate": 0.0,
+              "tokens_per_second": 0.4125,
+              "energy_kwh": 0.04824219399892697,
+              "reasoning_tokens_used": 0,
+              "evidence_version": "orbit-kv-schedule-trace/v1",
+              "orbit_kv_trace_present": true,
+              "orbit_kv_candidate_count": 6,
+              "orbit_kv_selected_assignment_count": 1,
+              "orbit_kv_split_assignment_count": 1,
+              "orbit_kv_estimated_kv_transfer_gb": 0.268435456,
+              "orbit_kv_estimated_kv_transfer_ms": 21.47483648,
+              "orbit_kv_average_residency_score": 0.7176336328644725
+            },
+            {
+              "scheduler": "milp",
+              "ttft_p50_ms": 64941.31549348,
+              "e2e_p50_ms": 306509.53224648,
+              "slo_violation_rate": 0.0,
+              "tokens_per_second": 0.4125,
+              "energy_kwh": 0.04824219399892697,
+              "reasoning_tokens_used": 0,
+              "evidence_version": "llm-scheduler-milp-certificate/v1",
+              "evidence_present": true
+            }
+          ],
+          "orbit_kv_trace_present": true,
+          "orbit_kv_split_assignment_count": 1,
+          "prefill_decode_trace_present": true,
+          "prefill_decode_split_assignment_count": 1,
+          "orbit_kv_vs_greedy": {
+            "greedy_e2e_p50_ms": 748514.7240766666,
+            "orbit_kv_e2e_p50_ms": 306509.53224648,
+            "e2e_latency_delta_ms": 442005.19183018664,
+            "e2e_latency_improvement_ratio": 0.5905096821915212,
+            "orbit_kv_better": true
+          },
+          "prefill_decode_vs_greedy": {
+            "greedy_e2e_p50_ms": 748514.7240766666,
+            "prefill_decode_e2e_p50_ms": 306509.53224648,
+            "e2e_latency_delta_ms": 442005.19183018664,
+            "e2e_latency_improvement_ratio": 0.5905096821915212,
+            "prefill_decode_better": true
+          }
+        },
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/08-starlink-orbit-kv-smoke.json",
+          "present": true,
+          "kind": "scheduler_report",
+          "scenario_name": "starlink_slice_12sat",
+          "scheduler": "orbit-kv",
+          "ttft_p50_ms": 461966.397175,
+          "e2e_p50_ms": 606011.067366,
+          "slo_violation_rate": 0.9993164730006835,
+          "tokens_per_second": 69.60515046296297,
+          "energy_kwh": 73.75680464402019,
+          "reasoning_tokens_used": 0,
+          "evidence_version": "orbit-kv-schedule-trace/v1",
+          "orbit_kv_trace_present": true,
+          "orbit_kv_candidate_count": 72,
+          "orbit_kv_selected_assignment_count": 6,
+          "orbit_kv_split_assignment_count": 0,
+          "orbit_kv_estimated_kv_transfer_gb": 0.0,
+          "orbit_kv_estimated_kv_transfer_ms": 0.0,
+          "orbit_kv_average_residency_score": 0.7767532700672092
+        }
+      ]
+    },
+    {
+      "stage_id": "09_contact_residency_delivery",
+      "title": "Contact-aware KV residency delivery",
+      "tier": "autonomous-optimizer",
+      "paper_basis": [
+        "DistServe/Mooncake prefill-decode disaggregation as the paper baseline",
+        "Delay-tolerant networking contact-graph routing: future contact plans affect delivery latency",
+        "Project-specific orbit-aware KV residency with ground-contact delivery latency"
+      ],
+      "hypothesis": "When delivery must wait for decode-node ground contact, orbit-aware KV residency should beat a pure phase-split baseline that ignores future contact windows.",
+      "acceptance_gate": "command_success_contact_delivery_orbit_kv_beats_prefill_decode",
+      "requirement_status": [],
+      "commands": [
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "inspect-constellation",
+            "--scenario",
+            "scenarios/contact_residency_split.toml",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/09-contact-residency-inspection.json"
+          ],
+          "env": {},
+          "exit_code": 0,
+          "elapsed_ms": 1408.297375019174,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.42s\n     Running `target/debug/cli inspect-constellation --scenario scenarios/contact_residency_split.toml --output /Users/echo/project/orbstack/results/research-loop/current/09-contact-residency-inspection.json`\n"
+        },
+        {
+          "argv": [
+            "cargo",
+            "run",
+            "-p",
+            "cli",
+            "--",
+            "compare",
+            "--scenario",
+            "scenarios/contact_residency_split.toml",
+            "--output",
+            "/Users/echo/project/orbstack/results/research-loop/current/09-contact-residency-comparison.json"
+          ],
+          "env": {
+            "ORBITAL_INCLUDE_CONTACT_DELIVERY_LATENCY": "1",
+            "ORBITAL_NO_CONTACT_DELIVERY_PENALTY_MS": "3600000"
+          },
+          "exit_code": 0,
+          "elapsed_ms": 887.4134159996174,
+          "stdout_tail": "",
+          "stderr_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s\n     Running `target/debug/cli compare --scenario scenarios/contact_residency_split.toml --output /Users/echo/project/orbstack/results/research-loop/current/09-contact-residency-comparison.json`\n"
+        }
+      ],
+      "outputs": [
+        "/Users/echo/project/orbstack/results/research-loop/current/09-contact-residency-inspection.json",
+        "/Users/echo/project/orbstack/results/research-loop/current/09-contact-residency-comparison.json"
+      ],
+      "status": "passed",
+      "output_summaries": [
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/09-contact-residency-inspection.json",
+          "present": true,
+          "kind": "object",
+          "satellite_count": 3
+        },
+        {
+          "path": "/Users/echo/project/orbstack/results/research-loop/current/09-contact-residency-comparison.json",
+          "present": true,
+          "kind": "scheduler_report_array",
+          "count": 4,
+          "schedulers": [
+            {
+              "scheduler": "greedy",
+              "ttft_p50_ms": 268013.17399033334,
+              "e2e_p50_ms": 3977981.3907433334,
+              "slo_violation_rate": 1.0,
+              "tokens_per_second": 0.4125,
+              "energy_kwh": 0.018238197451675,
+              "reasoning_tokens_used": 0
+            },
+            {
+              "scheduler": "prefill-decode",
+              "ttft_p50_ms": 64955.60655461143,
+              "e2e_p50_ms": 3774923.8233076115,
+              "slo_violation_rate": 1.0,
+              "tokens_per_second": 0.4125,
+              "energy_kwh": 0.030993723139574138,
+              "reasoning_tokens_used": 0,
+              "evidence_version": "prefill-decode-schedule-trace/v1",
+              "prefill_decode_trace_present": true,
+              "prefill_decode_candidate_count": 6,
+              "prefill_decode_selected_assignment_count": 1,
+              "prefill_decode_split_assignment_count": 1,
+              "prefill_decode_estimated_kv_transfer_gb": 0.268435456,
+              "prefill_decode_estimated_kv_transfer_ms": 35.76589761144008
+            },
+            {
+              "scheduler": "orbit-kv",
+              "ttft_p50_ms": 64947.07020554075,
+              "e2e_p50_ms": 240715.28695854076,
+              "slo_violation_rate": 0.0,
+              "tokens_per_second": 0.4125,
+              "energy_kwh": 0.039504882740040805,
+              "reasoning_tokens_used": 0,
+              "evidence_version": "orbit-kv-schedule-trace/v1",
+              "orbit_kv_trace_present": true,
+              "orbit_kv_candidate_count": 6,
+              "orbit_kv_selected_assignment_count": 1,
+              "orbit_kv_split_assignment_count": 1,
+              "orbit_kv_estimated_kv_transfer_gb": 0.268435456,
+              "orbit_kv_estimated_kv_transfer_ms": 27.229548540758966,
+              "orbit_kv_average_residency_score": 1.198459667644598
+            },
+            {
+              "scheduler": "milp",
+              "ttft_p50_ms": 64955.60655461143,
+              "e2e_p50_ms": 3774923.8233076115,
+              "slo_violation_rate": 1.0,
+              "tokens_per_second": 0.4125,
+              "energy_kwh": 0.030993723139574138,
+              "reasoning_tokens_used": 0,
+              "evidence_version": "llm-scheduler-milp-certificate/v1",
+              "evidence_present": true
+            }
+          ],
+          "orbit_kv_trace_present": true,
+          "orbit_kv_split_assignment_count": 1,
+          "prefill_decode_trace_present": true,
+          "prefill_decode_split_assignment_count": 1,
+          "orbit_kv_vs_greedy": {
+            "greedy_e2e_p50_ms": 3977981.3907433334,
+            "orbit_kv_e2e_p50_ms": 240715.28695854076,
+            "e2e_latency_delta_ms": 3737266.1037847926,
+            "e2e_latency_improvement_ratio": 0.939488081186433,
+            "orbit_kv_better": true
+          },
+          "prefill_decode_vs_greedy": {
+            "greedy_e2e_p50_ms": 3977981.3907433334,
+            "prefill_decode_e2e_p50_ms": 3774923.8233076115,
+            "e2e_latency_delta_ms": 203057.56743572187,
+            "e2e_latency_improvement_ratio": 0.05104537892214175,
+            "prefill_decode_better": true
+          },
+          "orbit_kv_vs_prefill_decode": {
+            "prefill_decode_e2e_p50_ms": 3774923.8233076115,
+            "orbit_kv_e2e_p50_ms": 240715.28695854076,
+            "e2e_latency_delta_ms": 3534208.5363490707,
+            "e2e_latency_improvement_ratio": 0.9362330743014505,
+            "orbit_kv_better": true
+          }
+        }
+      ]
+    }
+  ],
+  "status": "passed",
+  "merged_from": {
+    "run_id": "research-loop-20260612T014341Z",
+    "status": "passed",
+    "stage_count": 10,
+    "path": "/Users/echo/project/orbstack/results/research-loop/current/manifest.json"
+  },
+  "completed_utc": "2026-06-12T07:30:36.931961+00:00"
+}

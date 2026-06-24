@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orbstack Loop Engine</title>
+  <style>
+    body { font-family: ui-serif, Georgia, "Times New Roman", serif; max-width: 820px; margin: 48px auto; padding: 0 24px; line-height: 1.58; color: #151515; }
+    h1, h2 { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; line-height: 1.15; }
+    h1 { font-size: 2.2rem; margin-bottom: 0.4rem; }
+    h2 { margin-top: 2rem; }
+    .meta { color: #555; font-family: ui-sans-serif, system-ui, sans-serif; }
+    .claim { border-left: 4px solid #1a7f37; padding-left: 16px; background: #f6fbf7; padding-top: 10px; padding-bottom: 10px; }
+    .blocked { border-left-color: #b31b1b; background: #fff7f7; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.94em; }
+  </style>
+</head>
+<body>
+  <h1>Orbstack Loop Engine</h1>
+  <p class="meta">Verifiable research loops for orbital LLM scheduling.</p>
+
+  <h2>Abstract</h2>
+  <p>Orbstack Loop Engine studies satellite-constrained LLM inference scheduling as a verifiable research loop. The asset connects orbital mechanics, KV-cache placement, prefill/decode disaggregation, ground-contact delivery latency, solver-backed mission planning, and claim-boundary auditing.</p>
+
+  <h2>Research Contribution</h2>
+  <p>The contribution is a methodology and reusable loop engine rather than a broad claim that one scheduler dominates all orbital workloads. The loop starts with baselines, moves through solver replay and real-input gates, and only then admits autonomous optimizer probes.</p>
+
+  <h2>Evidence Summary</h2>
+  <p>The current manifest reports 10 passed stages. Stage 08 reports a controlled KV split scenario where both <code>prefill-decode</code> and <code>orbit-kv</code> reduce E2E p50 latency versus greedy by 59.05%. Stage 09 reports a controlled contact-delivery scenario where <code>orbit-kv</code> beats <code>prefill-decode</code> by 93.62% on E2E p50 latency.</p>
+
+  <h2>Allowed Claims</h2>
+  <p class="claim">This asset may claim verifier-normalized solver replay evidence, a real Starlink TLE one-hour lookahead imported plan, and bounded optimizer gains in controlled stage-08 and stage-09 scenarios.</p>
+
+  <h2>Blocked Claims</h2>
+  <p class="claim blocked">This asset must not claim reasoning-model scheduling quality, broad Starlink-scale orbit-KV superiority, or causal constraint-ablation improvement without stronger evidence.</p>
+
+  <h2>Reusable Skill</h2>
+  <p>The bundled <code>orbstack-loop-engine</code> skill teaches agents to maintain the same discipline: no numeric claim without a manifest row, no solver claim without verifier replay, and no broad generalization from a controlled scenario.</p>
+</body>
+</html>

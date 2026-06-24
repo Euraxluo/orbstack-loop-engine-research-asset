@@ -1,0 +1,19 @@
+schema: research-skill/v0.1
+name: orbstack-loop-engine
+version: "0.1.0"
+description: "Run evidence-bounded orbital LLM scheduling research loops from baseline experiments through solver replay, optimizer probes, and paper-ready claim boundaries."
+capabilities:
+  - research-loop-orchestration
+  - orbital-llm-scheduling-analysis
+  - solver-evidence-verification
+  - claim-boundary-auditing
+  - paper-evidence-bridging
+relation: owned
+entry: SKILL.md
+access:
+  visibility: public
+depends_on: []
+tests:
+  - "Validate that every claimed optimizer result maps to an experiment manifest row."
+  - "Validate that reasoning-model claims are blocked when reasoning_tokens_used is zero."
+  - "Validate that solver claims cite replay/verifier evidence, not raw solver output only."

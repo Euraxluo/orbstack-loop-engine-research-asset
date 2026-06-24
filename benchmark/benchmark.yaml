@@ -1,0 +1,27 @@
+schema: research-benchmark/v0.1
+name: orbstack-loop-engine-benchmark
+version: "0.1.0"
+description: "Benchmark and acceptance policy for the Orbstack Loop Engine research asset."
+metrics:
+  - ttft_ms_p50
+  - e2e_latency_ms_p50
+  - solver_objective
+  - solver_gap
+  - verifier_gate_count
+  - reasoning_tokens_used
+  - energy_kwh
+cases:
+  - id: stage08-kv-residency
+    evidence: experiments/runs/current/manifest.json
+    accepted_claim: "controlled KV split scenario improvement over greedy"
+  - id: stage09-contact-residency
+    evidence: experiments/runs/current/manifest.json
+    accepted_claim: "controlled contact-delivery scenario where orbit-kv beats prefill-decode"
+  - id: starlink-lookahead
+    evidence: experiments/runs/current/manifest.json
+    accepted_claim: "real Starlink TLE lookahead imported plan exists"
+claim_policy:
+  require_manifest_for_numbers: true
+  block_reasoning_quality_when_tokens_zero: true
+  block_generalization_from_microbenchmarks: true
+  require_verifier_for_solver_claims: true

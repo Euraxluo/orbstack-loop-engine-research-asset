@@ -1,0 +1,7 @@
+.DS_Store
+.docx-render/
+.research-network/
+dist/
+node_modules/
+target/
+*.log
